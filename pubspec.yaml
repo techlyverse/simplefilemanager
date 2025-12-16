@@ -11,6 +11,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations: 
+    sdk: flutter 
+  intl: ^0.20.0
 
   cupertino_icons: ^1.0.2
   open_file: ^3.5.10
@@ -21,8 +24,8 @@ dependencies:
   flutter_speed_dial: ^7.0.0
   path_provider: ^2.1.5
   image: ^4.5.4
-
   path: ^1.9.1
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -31,6 +34,7 @@ dev_dependencies:
   flutter_launcher_icons: ^0.14.3
 
 flutter:
+  generate: true
   uses-material-design: true
   assets:
     - assets/

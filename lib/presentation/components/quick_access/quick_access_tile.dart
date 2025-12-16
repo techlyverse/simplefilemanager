@@ -35,7 +35,7 @@ class QuickAccessTile extends StatelessWidget {
             SizedBox(width: 20),
             Flexible(
               child: Text(
-                quickAccessModel.title,
+                _getLocalizedTitle(context, quickAccessModel.title),
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
               ),
@@ -44,5 +44,23 @@ class QuickAccessTile extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  String _getLocalizedTitle(BuildContext context, String title) {
+    final localizations = context.localization;
+    switch (title) {
+      case 'Downloads':
+        return localizations.downloads;
+      case 'Documents':
+        return localizations.documents;
+      case 'Videos':
+        return localizations.videos;
+      case 'Music':
+        return localizations.music;
+      case 'Images':
+        return localizations.images;
+      default:
+        return title;
+    }
   }
 }

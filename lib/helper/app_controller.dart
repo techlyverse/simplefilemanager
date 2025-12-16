@@ -28,6 +28,9 @@ class AppController {
   );
 
   final ValueNotifier<FileSystemEntity?> currentEntity = ValueNotifier(null);
+  final ValueNotifier<Locale> locale = ValueNotifier(
+    WidgetsBinding.instance.platformDispatcher.locale,
+  );
 
   // a list that contains all the directories that we went through for the current directory -MG
   List<String> pathList = [];
@@ -38,6 +41,12 @@ class AppController {
       final dirs = await DirectoryHelper().getRootDirectories();
       rootDirs.addAll(dirs);
       cacheDir = await getApplicationCacheDirectory();
+
+      // Initialize language
+      final String? savedLanguage = Preferences.getLanguage();
+      if (savedLanguage != null) {
+        locale.value = Locale(savedLanguage);
+      }
     }
   }
 
@@ -140,5 +149,10 @@ class AppController {
       _selectedPaths.remove(entity.path);
       updateUi.value = !updateUi.value;
     }
+  }
+
+  Future<void> changeLanguage(Locale newLocale) async {
+    locale.value = newLocale;
+    await Preferences.setLanguage(newLocale.languageCode);
   }
 }

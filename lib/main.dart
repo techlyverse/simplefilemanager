@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:filemanager/helper/app_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'l10n/generated/app_localizations.dart';
 import 'preferences/preferences.dart';
 import 'presentation/main_screen.dart';
 import 'theme/dark_theme.dart';
@@ -34,12 +35,22 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      theme: lightTheme,
-      darkTheme: darkTheme,
-      themeMode: ThemeMode.system,
-      debugShowCheckedModeBanner: false,
-      home: const MainScreen(),
+    return ValueListenableBuilder<Locale>(
+      valueListenable: AppController().locale,
+      builder: (context, locale, child) {
+        return MaterialApp(
+          theme: lightTheme,
+          darkTheme: darkTheme,
+          themeMode: ThemeMode.system,
+          debugShowCheckedModeBanner: false,
+          home: const MainScreen(),
+          locale: AppLocalizations.supportedLocales.contains(locale)
+              ? locale
+              : Locale('en', 'US'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        );
+      },
     );
   }
 }

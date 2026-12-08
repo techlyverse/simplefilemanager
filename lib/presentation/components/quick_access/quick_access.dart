@@ -1,7 +1,7 @@
 import 'package:filemanager/data/extensions/context_extension.dart';
 import 'package:filemanager/helper/quick_access_helper.dart';
 import 'package:filemanager/model/quick_access_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../data/enums.dart';
 import 'quick_access_tile.dart';

@@ -1,7 +1,7 @@
 import 'package:filemanager/data/extensions/context_extension.dart';
 import 'package:filemanager/helper/app_controller.dart';
 import 'package:filemanager/model/quick_access_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class QuickAccessTile extends StatelessWidget {
   const QuickAccessTile({super.key, required this.quickAccessModel});

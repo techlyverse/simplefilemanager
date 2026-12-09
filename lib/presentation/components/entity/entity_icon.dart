@@ -1,68 +1,60 @@
 import 'dart:io';
-import 'package:filemanager/helper/app_controller.dart';
 import 'package:material_ui/material_ui.dart';
-import '../../../data/extensions/filesystementity_extension.dart';
+
+import '../../../data/enums.dart';
 import '../../../data/media_icons.dart';
 import '../../../helper/thumbnail_helper.dart';
+import '../../../model/file_item_model.dart';
 
 class EntityIcon extends StatelessWidget {
-  const EntityIcon(this.entity, {super.key});
-  final FileSystemEntity entity;
+  const EntityIcon(this.item, {super.key, this.size});
+  final FileItemModel item;
+  final double? size;
 
   @override
   Widget build(BuildContext context) {
-    if (entity.fileType != .image) {
-      return _placeholder();
-    } else {
+    if (item.entityType == EntityType.image && !item.isDirectory) {
       return _thumbnail();
     }
+    return _placeholder();
   }
 
   Widget _placeholder() {
-    return ValueListenableBuilder(
-      key: key,
-      valueListenable: AppController().showGridView,
-      child: Image.asset(
-        entity is Directory
-            ? 'assets/folder.png'
-            : mediaIcons[entity.extension] ?? 'assets/unknown.png',
-      ),
-      builder: (_, isGrid, child) {
-        return Padding(
-          padding: isGrid ? EdgeInsets.only(bottom: 20) : EdgeInsets.all(5),
-          child: child,
-        );
-      },
+    final asset = item.isDirectory
+        ? 'assets/folder.png'
+        : mediaIcons[item.extension] ?? 'assets/unknown.png';
+
+    return Image.asset(
+      asset,
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
     );
   }
 
   Widget _thumbnail() {
     return FutureBuilder<String?>(
-      key: key,
-      future: ThumbnailHelper.fetchOrCreateThumbnail(entity.path),
+      future: ThumbnailHelper.fetchOrCreateThumbnail(
+        item.path,
+        modified: item.modified,
+      ),
       builder: (_, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting ||
-            snapshot.hasError ||
-            !snapshot.hasData) {
-          return _placeholder();
-        } else if (snapshot.connectionState == ConnectionState.done &&
-            snapshot.data != null) {
+        final thumbPath = snapshot.data;
+        if (snapshot.connectionState == ConnectionState.done &&
+            thumbPath != null) {
           return ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: AspectRatio(
-              aspectRatio: 1,
-              child: Image.file(
-                File(snapshot.data!),
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) {
-                  return _placeholder();
-                },
-              ),
+            borderRadius: BorderRadius.circular(6),
+            child: Image.file(
+              File(thumbPath),
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              cacheWidth: 200,
+              errorBuilder: (_, _, _) => _placeholder(),
             ),
           );
-        } else {
-          return _placeholder();
         }
+        return _placeholder();
       },
     );
   }

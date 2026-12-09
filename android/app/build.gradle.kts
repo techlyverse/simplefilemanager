@@ -3,7 +3,6 @@ import java.io.FileInputStream
 
 plugins {
     id ("com.android.application")
-    id ("kotlin-android")
     id ("dev.flutter.flutter-gradle-plugin")
 }
 
@@ -13,19 +12,27 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
+kotlin {
+    compilerOptions {
+        languageVersion = org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_0
+        // Optional: Set jvmTarget
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
+    }
+}
+
 android {
     namespace = "com.raghv042.filemanager"
-    compileSdk  = flutter.compileSdkVersion
-    ndkVersion = "27.0.12077973"
+    compileSdk  = 37
+    ndkVersion = "28.2.13676358"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
 
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
-    }
+//    kotlinOptions {
+//        jvmTarget = JavaVersion.VERSION_11.toString()
+//    }
 
     defaultConfig {
         applicationId = "com.raghv042.filemanager"

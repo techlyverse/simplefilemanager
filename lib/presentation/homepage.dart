@@ -1,52 +1,71 @@
-import 'dart:io';
-
-import 'package:filemanager/data/extensions/context_extension.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../data/enums.dart';
+import '../data/extensions/context_extension.dart';
 import '../helper/app_controller.dart';
+import '../model/storage_volume_model.dart';
 import 'components/quick_access/quick_access.dart';
+import 'components/storage_volume_card.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
-  static final AppController controller = AppController();
+  static final AppController _controller = AppController();
 
   @override
   Widget build(BuildContext context) {
     final layoutType = context.layoutType;
-    return Align(
-      alignment: .topLeft,
+    final colorScheme = context.colorScheme;
+
+    return RefreshIndicator(
+      onRefresh: _controller.refreshStorageVolumes,
       child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 24),
         child: Column(
-          crossAxisAlignment: .start,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (layoutType == .mobile)
+            if (layoutType == LayoutType.mobile) ...[
               Padding(
-                padding: const .symmetric(horizontal: 20.0, vertical: 16),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
                 child: Text(
-                  "Quick Access",
+                  'Quick Access',
                   style: TextStyle(
-                    fontSize: 16,
-                    color: context.colorScheme.primary,
-                    fontWeight: .bold,
+                    fontSize: 15,
+                    color: colorScheme.primary,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ),
-            if (layoutType == .mobile) QuickAccess(),
+              const QuickAccess(),
+              const SizedBox(height: 12),
+            ],
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20.0),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
               child: Text(
-                "Storage",
+                'Storage Drives',
                 style: TextStyle(
-                  fontSize: 16,
-                  color: context.colorScheme.primary,
+                  fontSize: 15,
+                  color: colorScheme.primary,
                   fontWeight: FontWeight.bold,
                 ),
               ),
             ),
-            ValueListenableBuilder(
-              valueListenable: controller.showGridView,
-              builder: (_, showGrid, __) {
-                return SingleChildScrollView(
-                  child: showGrid ? _gridView(context) : _listView(context),
+            ValueListenableBuilder<List<StorageVolumeModel>>(
+              valueListenable: _controller.storageVolumes,
+              builder: (context, volumes, _) {
+                if (volumes.isEmpty) {
+                  return const Padding(
+                    padding: EdgeInsets.all(32),
+                    child: Center(child: Text('No storage drives detected.')),
+                  );
+                }
+                return ValueListenableBuilder<bool>(
+                  valueListenable: _controller.showGridView,
+                  builder: (context, showGrid, _) {
+                    return showGrid
+                        ? _buildGrid(context, volumes)
+                        : _buildList(volumes);
+                  },
                 );
               },
             ),
@@ -56,153 +75,43 @@ class HomePage extends StatelessWidget {
     );
   }
 
-  Widget _listView(BuildContext context) {
-    final AppController controller = AppController();
-    List<Directory> directories = controller.rootDirs;
-    return ListView.builder(
+  Widget _buildList(List<StorageVolumeModel> volumes) {
+    return ListView.separated(
       shrinkWrap: true,
-      itemCount: directories.length,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      itemCount: volumes.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (_, index) {
-        //final bool sdCard = directories[index].path.split('/').last != '0';
-        final bool sdCard = Platform.isAndroid
-            ? directories[index].path.split('/').last != '0'
-            : false;
-        final String dirName;
-        if (Platform.isAndroid) {
-          dirName = sdCard ? 'SD Card' : 'Internal Storage';
-        } else if (Platform.isLinux) {
-          dirName = directories[index].path.split('/').last.isNotEmpty
-              ? directories[index].path.split('/').last
-              : directories[index].path;
-        } else {
-          dirName = directories[index].path;
-        }
-        return Padding(
-          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: OutlinedButton(
-            onPressed: () {
-              controller.openDirectory(directories[index]);
-            },
-            style: OutlinedButton.styleFrom(
-              elevation: 0,
-              padding: EdgeInsets.all(16),
-              foregroundColor: context.colorScheme.onSurfaceVariant,
-              backgroundColor: context.colorScheme.surfaceContainerLowest,
-              side: BorderSide(
-                color: context.colorScheme.surfaceContainerHighest,
-              ),
-              shape: RoundedRectangleBorder(borderRadius: .circular(12)),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.start,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Image.asset(
-                  Platform.isAndroid
-                      ? sdCard
-                            ? "assets/sd_card.png"
-                            : "assets/mobile.png"
-                      : "assets/folder.png",
-                  width: 38,
-                ),
-                // Icon(
-                //   sdCard
-                //       ? Icons.sd_card_outlined
-                //       : Icons.phone_android_outlined,
-                //   size: 40,
-                //   color: sdCard
-                //       ? context.colorScheme.primary
-                //       : context.colorScheme.tertiary,
-                // ),
-                SizedBox(width: 20),
-                Text(
-                  //sdCard ? 'SD Card' : 'Internal Storage',
-                  dirName,
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-              ],
-            ),
-          ),
+        final vol = volumes[index];
+        return StorageVolumeCard(
+          volume: vol,
+          onTap: () => _controller.openDirectory(vol.directory),
         );
       },
     );
   }
 
-  Widget _gridView(BuildContext context) {
-    final AppController controller = AppController();
-    List<Directory> directories = controller.rootDirs;
-    final count = (context.width / 180).toInt();
-    return Padding(
-      padding: EdgeInsets.all(16),
-      child: GridView.builder(
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          mainAxisSpacing: 15,
-          crossAxisSpacing: 15,
-          crossAxisCount: count,
-        ),
-        shrinkWrap: true,
-        itemCount: directories.length,
-        itemBuilder: (_, index) {
-          if (directories.isNotEmpty) {
-            //final bool sdCard = directories[index].path.split('/').last != '0';
-            final bool sdCard = Platform.isAndroid
-                ? directories[index].path.split('/').last != '0'
-                : false;
-            final String dirName;
-            if (Platform.isAndroid) {
-              dirName = sdCard ? 'SD Card' : 'Internal Storage';
-            } else if (Platform.isLinux) {
-              dirName = directories[index].path.split('/').last.isNotEmpty
-                  ? directories[index].path.split('/').last
-                  : directories[index].path;
-            } else {
-              dirName = directories[index].path;
-            }
-            return OutlinedButton(
-              onPressed: () {
-                controller.openDirectory(directories[index]);
-              },
-              style: OutlinedButton.styleFrom(
-                elevation: 0,
-                padding: EdgeInsets.all(12),
-                foregroundColor: context.colorScheme.onSurfaceVariant,
-                backgroundColor: context.colorScheme.surfaceContainerLowest,
-                side: BorderSide(
-                  color: context.colorScheme.surfaceContainerHighest,
-                ),
-                shape: RoundedRectangleBorder(borderRadius: .circular(12)),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Flexible(
-                    child: Image.asset(
-                      //sdCard ? "assets/sd_card.png" : "assets/mobile.png",
-                      Platform.isAndroid
-                          ? sdCard
-                                ? "assets/sd_card.png"
-                                : "assets/mobile.png"
-                          : "assets/folder.png",
-                      width: 80,
-                      fit: BoxFit.contain,
-                    ),
-                  ),
-                  SizedBox(height: 12),
-                  Text(
-                    //sdCard ? 'SD Card' : 'Internal Storage',
-                    dirName,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                ],
-              ),
-            );
-          } else {
-            return const Center(child: Text("No directory found"));
-          }
-        },
+  Widget _buildGrid(BuildContext context, List<StorageVolumeModel> volumes) {
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 260,
+        mainAxisSpacing: 14,
+        crossAxisSpacing: 14,
+        childAspectRatio: 1.45,
       ),
+      itemCount: volumes.length,
+      itemBuilder: (_, index) {
+        final vol = volumes[index];
+        return StorageVolumeCard(
+          volume: vol,
+          isCompact: true,
+          onTap: () => _controller.openDirectory(vol.directory),
+        );
+      },
     );
   }
 }

@@ -1,70 +1,46 @@
-import 'package:filemanager/data/extensions/context_extension.dart';
-import 'package:filemanager/helper/quick_access_helper.dart';
-import 'package:filemanager/model/quick_access_model.dart';
+import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/enums.dart';
+import '../../../data/extensions/context_extension.dart';
+import '../../../helper/app_controller.dart';
+import '../../../helper/quick_access_helper.dart';
+import '../../../model/quick_access_model.dart';
 import 'quick_access_tile.dart';
 
-class QuickAccess extends StatelessWidget {
+class QuickAccess extends StatefulWidget {
   const QuickAccess({super.key});
+
+  @override
+  State<QuickAccess> createState() => _QuickAccessState();
+}
+
+class _QuickAccessState extends State<QuickAccess> {
+  late final Future<List<QuickAccessModel>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = QuickAccessHelper().getDirectories();
+  }
 
   @override
   Widget build(BuildContext context) {
     final LayoutType layoutType = context.layoutType;
 
-    /*
-    return !context.isMobile
-        ?
-          Container(
-            color: context.colorScheme.onSecondary,
-            child: SizedBox(
-                width: (context.widthOfScreen / 3.0).clamp(220, 300),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: (isAndroid ? directoriesMobile : directoriesNotMobile).map((e) {
-                    final exists = dirInRoot.any(
-                        (dir) => p.basename(dir.path).toLowerCase() == e.title.toLowerCase()
-                    );
-                    if (exists){
-                      return QuickAccessTile(icon: e.image, title: e.title);
-                    } else {
-                      return const SizedBox.shrink();
-                    }
-                  }).toList(),
-                ),
-              ),
-          )
-        : SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(// make this wrap later
-              children: (isAndroid ? directoriesMobile : directoriesNotMobile).map((e) {
-                final exists = dirInRoot.any(
-                        (dir) => p.basename(dir.path).toLowerCase() == e.title.toLowerCase()
-                );
-                if (exists){
-                  return QuickAccessTile(icon: e.image, title: e.title);
-                } else {
-                  return const SizedBox.shrink();
-                }
-              }).toList()),
-        );
-     */
-
     return FutureBuilder<List<QuickAccessModel>>(
-      future: QuickAccessHelper().getDirectories(),
+      future: _future,
       builder: (_, snap) {
-        if (snap.data != null && snap.data!.isNotEmpty) {
-          if (layoutType == LayoutType.mobile) {
-            return _mobileView(snap.data!);
-          } else if (layoutType == LayoutType.tablet) {
-            return _tabletView(snap.data!);
-          } else {
-            return _desktopView(snap.data!);
-          }
-        } else {
-          return SizedBox();
+        final items = snap.data ?? const <QuickAccessModel>[];
+        if (layoutType == LayoutType.mobile) {
+          if (items.isEmpty) return const SizedBox.shrink();
+          return _mobileView(items);
         }
+        return _sidebarView(
+          context,
+          items,
+          width: layoutType == LayoutType.tablet ? 175 : 220,
+        );
       },
     );
   }
@@ -73,9 +49,11 @@ class QuickAccess extends StatelessWidget {
     return GridView.builder(
       itemCount: directories.length,
       shrinkWrap: true,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        childAspectRatio: 3.4,
+        childAspectRatio: 3.2,
       ),
       itemBuilder: (_, index) {
         return QuickAccessTile(quickAccessModel: directories[index]);
@@ -83,68 +61,113 @@ class QuickAccess extends StatelessWidget {
     );
   }
 
-  Widget _tabletView(List<QuickAccessModel> directories) {
-    return SizedBox(
-      width: 160,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: directories.map((e) {
-          return QuickAccessTile(quickAccessModel: e);
-        }).toList(),
-      ),
-    );
-  }
+  Widget _sidebarView(
+    BuildContext context,
+    List<QuickAccessModel> directories, {
+    required double width,
+  }) {
+    final controller = AppController();
+    final colorScheme = context.colorScheme;
 
-  Widget _desktopView(List<QuickAccessModel> directories) {
     return Row(
       children: [
         SizedBox(
-          width: 200,
+          width: width,
           height: double.maxFinite,
           child: SingleChildScrollView(
-            padding: EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.only(top: 8, bottom: 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: directories.map((e) {
-                return SizedBox(
-                  height: 60,
-                  child: QuickAccessTile(quickAccessModel: e),
-                );
-              }).toList(),
+              children: [
+                ValueListenableBuilder<Directory?>(
+                  valueListenable: controller.currentDirectory,
+                  builder: (context, currentDir, _) {
+                    final isHome = currentDir == null;
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 3,
+                        horizontal: 8,
+                      ),
+                      child: OutlinedButton(
+                        onPressed: () => controller.goHome(),
+                        style: OutlinedButton.styleFrom(
+                          elevation: 0,
+                          alignment: Alignment.centerLeft,
+                          foregroundColor: isHome
+                              ? colorScheme.onPrimaryContainer
+                              : colorScheme.onSurfaceVariant,
+                          backgroundColor: isHome
+                              ? colorScheme.primaryContainer
+                                  .withValues(alpha: 0.7)
+                              : colorScheme.surfaceContainerLowest,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          side: BorderSide(
+                            color: isHome
+                                ? colorScheme.primary.withValues(alpha: 0.5)
+                                : colorScheme.outlineVariant
+                                    .withValues(alpha: 0.5),
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.home_rounded,
+                              size: 24,
+                              color: isHome
+                                  ? colorScheme.primary
+                                  : colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 14),
+                            Flexible(
+                              child: Text(
+                                context.localization.home,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: isHome
+                                      ? FontWeight.w700
+                                      : FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                if (directories.isNotEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                    child: Text(
+                      'Quick Access',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.6,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  ...directories.map(
+                    (e) => SizedBox(
+                      height: 52,
+                      child: QuickAccessTile(quickAccessModel: e),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ),
-        VerticalDivider(),
+        const VerticalDivider(width: 1),
       ],
     );
   }
 }
-
-/*
-List<QuickAccessModel> directories = [
-  QuickAccessModel(image: "assets/downloads.png", title: "Downloads"),
-  QuickAccessModel(image: "assets/videos.png", title: "Videos"),
-  QuickAccessModel(image: "assets/downloads.png", title: "Downloads"),
-  QuickAccessModel(image: "assets/videos.png", title: "Videos"),
-  QuickAccessModel(image: "assets/downloads.png", title: "Downloads"),
-];
-List<QuickAccessModel> directoriesMobile = [
-  QuickAccessModel(image: "assets/videos.png", title: "Download"),
-  QuickAccessModel(image: "assets/videos.png", title: "Pictures"),
-  QuickAccessModel(image: "assets/videos.png", title: "Videos"),
-  QuickAccessModel(image: "assets/videos.png", title: "Audio"),
-  QuickAccessModel(image: "assets/videos.png", title: "Documents"),
-  QuickAccessModel(image: "assets/videos.png", title: "Apps")
-];
-
-List<QuickAccessModel> directoriesNotMobile = [
-  QuickAccessModel(image: "assets/videos.png", title: "Recent"),
-  QuickAccessModel(image: "assets/videos.png", title: "Home"),
-  QuickAccessModel(image: "assets/videos.png", title: "Documents"),
-  QuickAccessModel(image: "assets/videos.png", title: "Downloads"),
-  QuickAccessModel(image: "assets/videos.png", title: "Music"),
-  QuickAccessModel(image: "assets/videos.png", title: "Picture"),
-  QuickAccessModel(image: "assets/videos.png", title: "Videos"),
-  QuickAccessModel(image: "assets/videos.png", title: "Trash")
-];
- */

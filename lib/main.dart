@@ -1,7 +1,8 @@
 import 'dart:io';
-import 'package:filemanager/helper/app_controller.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
+
+import 'helper/app_controller.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'preferences/preferences.dart';
 import 'presentation/main_screen.dart';
@@ -35,20 +36,33 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<Locale>(
-      valueListenable: AppController().locale,
-      builder: (context, locale, child) {
-        return MaterialApp(
-          theme: lightTheme,
-          darkTheme: darkTheme,
-          themeMode: ThemeMode.system,
-          debugShowCheckedModeBanner: false,
-          home: const MainScreen(),
-          locale: AppLocalizations.supportedLocales.contains(locale)
-              ? locale
-              : Locale('en', 'US'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
+    final controller = AppController();
+
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: controller.themeMode,
+      builder: (_, mode, _) {
+        return ValueListenableBuilder<Locale?>(
+          valueListenable: controller.locale,
+          builder: (context, selectedLocale, _) {
+            final resolvedLocale =
+                selectedLocale != null &&
+                    AppLocalizations.supportedLocales.any(
+                      (l) => l.languageCode == selectedLocale.languageCode,
+                    )
+                ? selectedLocale
+                : null;
+
+            return MaterialApp(
+              theme: lightTheme,
+              darkTheme: darkTheme,
+              themeMode: mode,
+              debugShowCheckedModeBanner: false,
+              home: const MainScreen(),
+              locale: resolvedLocale,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+            );
+          },
         );
       },
     );

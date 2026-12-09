@@ -44,6 +44,21 @@ extension FileSystemEntityExtension on FileSystemEntity {
     '.bz2',
     '.iso',
   };
+  static const Set<String> _documentExtensions = {
+    '.pdf',
+    '.doc',
+    '.docx',
+    '.xls',
+    '.xlsx',
+    '.xlm',
+    '.csv',
+    '.ppt',
+    '.pptx',
+    '.txt',
+    '.md',
+    '.rtf',
+    '.log',
+  };
 
   /// Returns the full name of the file or directory, including its extension
   /// if it's a file. This is the last segment of the path.
@@ -100,6 +115,8 @@ extension FileSystemEntityExtension on FileSystemEntity {
       return EntityType.audio;
     } else if (_archiveExtensions.contains(fileExt)) {
       return EntityType.archive;
+    } else if (_documentExtensions.contains(fileExt)) {
+      return EntityType.document;
     } else {
       return EntityType.other;
     }

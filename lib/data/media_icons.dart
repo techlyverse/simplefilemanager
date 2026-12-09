@@ -1,37 +1,95 @@
-Map<String, String> mediaIcons = {
-  /// Audio files
-  ".mp3": "assets/music.png",
-  ".wav": "assets/music.png",
-  ".mpa": "assets/music.png",
-  ".ogg": "assets/music.png",
-  ".wma": "assets/music.png",
+const Map<String, String> mediaIcons = {
+  // Audio files
+  '.mp3': 'assets/mp3.png',
+  '.wav': 'assets/music.png',
+  '.mpa': 'assets/music.png',
+  '.ogg': 'assets/music.png',
+  '.wma': 'assets/music.png',
+  '.flac': 'assets/music.png',
+  '.aac': 'assets/music.png',
+  '.m4a': 'assets/music.png',
 
-  /// Video files
-  ".mp4": "assets/video.png",
-  ".mkv": "assets/video.png",
-  ".flv": "assets/video.png",
+  // Video files
+  '.mp4': 'assets/video.png',
+  '.mkv': 'assets/video.png',
+  '.flv': 'assets/video.png',
+  '.avi': 'assets/video.png',
+  '.mov': 'assets/video.png',
+  '.wmv': 'assets/video.png',
+  '.webm': 'assets/video.png',
+  '.3gp': 'assets/video.png',
 
-  /// Image files
-  ".jpg": "assets/image.png",
-  ".jpeg": "assets/image.png",
-  ".heic": "assets/image.png",
-  ".png": "assets/image.png",
+  // Image files
+  '.jpg': 'assets/image.png',
+  '.jpeg': 'assets/image.png',
+  '.heic': 'assets/image.png',
+  '.heif': 'assets/image.png',
+  '.png': 'assets/image.png',
+  '.webp': 'assets/image.png',
+  '.bmp': 'assets/image.png',
+  '.tiff': 'assets/image.png',
+  '.svg': 'assets/svg.png',
+  '.gif': 'assets/gif.png',
 
-  /// document files
-  ".pdf": "assets/pdf.png",
-  ".doc": "assets/word.png",
-  ".docx": "assets/word.png",
-  ".xls": "assets/excel.png",
-  ".xlm": "assets/excel.png",
+  // Document & text files
+  '.pdf': 'assets/pdf.png',
+  '.doc': 'assets/word.png',
+  '.docx': 'assets/word.png',
+  '.xls': 'assets/excel.png',
+  '.xlsx': 'assets/excel.png',
+  '.xlm': 'assets/excel.png',
+  '.csv': 'assets/excel.png',
+  '.ppt': 'assets/ppt.png',
+  '.pptx': 'assets/ppt.png',
+  '.txt': 'assets/text.png',
+  '.md': 'assets/text.png',
+  '.log': 'assets/text.png',
+  '.rtf': 'assets/text.png',
 
-  /// Executable file
-  ".apk": "assets/app.png",
-  ".exe": "assets/app.png",
+  // Code files
+  '.js': 'assets/javascript.png',
+  '.mjs': 'assets/js-file.png',
+  '.ts': 'assets/code.png',
+  '.dart': 'assets/code.png',
+  '.py': 'assets/code.png',
+  '.java': 'assets/code.png',
+  '.kt': 'assets/code.png',
+  '.c': 'assets/code.png',
+  '.cpp': 'assets/code.png',
+  '.h': 'assets/code.png',
+  '.cs': 'assets/code.png',
+  '.go': 'assets/code.png',
+  '.rs': 'assets/code.png',
+  '.html': 'assets/code.png',
+  '.css': 'assets/code.png',
+  '.json': 'assets/code.png',
+  '.yaml': 'assets/code.png',
+  '.yml': 'assets/code.png',
+  '.xml': 'assets/code.png',
+  '.sh': 'assets/code.png',
+  '.ps1': 'assets/code.png',
 
-  ///compressed
-  ".zip": "assets/zip.png",
-  ".rar": "assets/zip.png",
+  // Fonts
+  '.ttf': 'assets/ttf.png',
+  '.otf': 'assets/ttf.png',
+  '.woff': 'assets/ttf.png',
+  '.woff2': 'assets/ttf.png',
 
-  ///gif
-  ".gif": "assets/gif.png",
+  // Executable & packages
+  '.apk': 'assets/apk.png',
+  '.exe': 'assets/app.png',
+  '.msi': 'assets/app.png',
+  '.dmg': 'assets/app.png',
+  '.deb': 'assets/app.png',
+  '.appimage': 'assets/app.png',
+
+  // Compressed & disk images
+  '.zip': 'assets/zip.png',
+  '.rar': 'assets/zip.png',
+  '.7z': 'assets/zip.png',
+  '.tar': 'assets/zip.png',
+  '.gz': 'assets/zip.png',
+  '.bz2': 'assets/zip.png',
+  '.iso': 'assets/iso.png',
+  '.img': 'assets/disc.png',
 };

@@ -1,471 +1,380 @@
 import 'dart:io';
-
-import 'package:filemanager/helper/app_controller.dart';
-import 'package:filemanager/data/extensions/context_extension.dart';
-import 'package:filemanager/model/popup_menu_model.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../../data/enums.dart';
-import '../../data/extensions/filesystementity_extension.dart';
-import '../../l10n/generated/app_localizations.dart';
-import 'breadcrumb/bread_crumb_bar.dart';
 import 'package:path/path.dart' as p;
 
-class ToolBar extends StatelessWidget implements PreferredSizeWidget {
-  const ToolBar({super.key, required this.entity});
-  final FileSystemEntity? entity;
+import '../../data/enums.dart';
+import '../../data/extensions/context_extension.dart';
+import '../../helper/app_controller.dart';
+import '../../l10n/generated/app_localizations.dart';
+import '../actions/file_ui_actions.dart';
+import '../dialogs/properties_dialog.dart';
+import '../dialogs/settings_dialog.dart';
+import 'breadcrumb/bread_crumb_bar.dart';
 
-  static final controller = AppController();
+class ToolBar extends StatelessWidget implements PreferredSizeWidget {
+  const ToolBar({super.key, required this.directory});
+  final Directory? directory;
+
+  static final AppController _controller = AppController();
 
   @override
   Widget build(BuildContext context) {
-    final LayoutType viewType = context.layoutType;
-    return ValueListenableBuilder(
-      valueListenable: controller.updateUi,
-      builder: (_, _, _) {
-        if (!AppController().isSelectionMode) {
-          return AppBar(
-            leading: entity == null
-                ? null
-                : IconButton(
-                    onPressed: () {
-                      controller.navigateBack();
-                    },
-                    icon: Icon(Icons.arrow_back),
-                  ),
-            title: Text(
-              entity?.path == "/storage/emulated/0"
-                  ? AppLocalizations.of(context)!.appTitle
-                  : entity?.name ?? AppLocalizations.of(context)!.appTitle,
-            ),
-            actions: [
-              ValueListenableBuilder(
-                valueListenable: controller.showGridView,
-                builder: (_, showGrid, __) {
-                  return IconButton(
-                    onPressed: () {
-                      controller.toggleEntityViewType();
-                    },
-                    icon: Icon(
-                      showGrid ? Icons.format_list_bulleted : Icons.grid_view,
-                    ),
-                  );
-                },
-              ),
-              PopupMenuButton<String>(
-                icon: Icon(Icons.translate),
-                itemBuilder: (BuildContext context) {
-                  return [
-                    PopupMenuItem(
-                      value: 'system',
-                      child: Text(AppLocalizations.of(context)!.systemLanguage),
-                    ),
-                    PopupMenuItem(value: 'en', child: Text('English')),
-                    PopupMenuItem(value: 'es', child: Text('Español')),
-                    PopupMenuItem(value: 'fr', child: Text('Français')),
-                    PopupMenuItem(value: 'de', child: Text('Deutsch')),
-                    PopupMenuItem(value: 'hi', child: Text('Hindi')),
-                    PopupMenuItem(value: 'ar', child: Text('العربية')),
-                  ];
-                },
-                onSelected: (String value) {
-                  if (value == 'system') {
-                    // We can't easily switch back to system default logic without restarting or complex logic,
-                    // but we can just set locale to null or explicit system locale.
-                    // For now, let's treat it as clearing the preference ?
-                    // Ideally AppController should handle null to mean system.
-                    // Impl below:
-                    controller.changeLanguage(
-                      Locale('en'),
-                    ); // fallback or clear
-                    // Actually better to pass a special signal or clear preference.
-                    // Let's implement clearer logic in AppController later if needed.
-                    // For now, let's just use what I have or maybe I should have implemented 'reset'.
-                    // I will assume selecting a language is the main usecase.
-                    // But wait, the user asked for "select device language by default".
-                    // So I should allow switching back to system.
-                  } else {
-                    controller.changeLanguage(Locale(value));
-                  }
-                },
-              ),
-              // PopupMenuButton(
-              //   color: context.colorScheme.surfaceContainerLowest,
-              //   shape: RoundedRectangleBorder(
-              //     borderRadius: BorderRadius.circular(12),
-              //   ),
-              //   itemBuilder: (_) {
-              //     return listPopupMenu.map((e) {
-              //       return PopupMenuItem(
-              //         onTap: e.onTap,
-              //         value: e.label,
-              //         child: Row(
-              //           children: [
-              //             Icon(e.icon, size: 20),
-              //             SizedBox(width: 12),
-              //             Text(e.label),
-              //           ],
-              //         ),
-              //       );
-              //     }).toList();
-              //   },
-              // ),
-              /*
-              IconButton(
-                        icon: Icon(Icons.add),
-                        onPressed: () async {
-                          final currentDirPath =
-                              controller.currentEntity.value?.path;
-                          final folderNameFromUser =
-                              await showTwoTextFieldsDialog(
-                                context,
-                                "Create Folder",
-                                "Enter new folder name",
-                                "Create",
-                              );
-                          if (folderNameFromUser != null &&
-                              folderNameFromUser.isNotEmpty) {
-                            await createNewFolderInCurrentDir(
-                              context,
-                              folderNameFromUser,
-                              currentDirPath!,
-                            );
-                          }
-                          // refresh ui
-                          if (controller.currentEntity.value is Directory) {
-                            final dir =
-                                controller.currentEntity.value as Directory;
-                            controller.currentEntity.value = Directory(
-                              dir.path,
-                            );
-                          }
-                        },
-                      ),
-               */
-            ],
-          );
-        } else {
-          return AppBar(
-            leading: IconButton(
-              icon: Icon(Icons.close),
-              onPressed: () {
-                // clear selection
-                controller.clearSelection();
-                controller.updateUi.value = !controller.updateUi.value;
-              },
-            ),
-            title: !Platform.isAndroid && !Platform.isIOS
-                ? Row(
-                    children: [
-                      IconButton(
-                        onPressed: () {},
-                        icon: Icon(Icons.arrow_back),
-                      ),
-                      IconButton(
-                        onPressed: () {},
-                        icon: Icon(Icons.arrow_forward),
-                      ),
-                      IconButton(onPressed: () {}, icon: Icon(Icons.refresh)),
-                      if (viewType == LayoutType.desktop)
-                        BreadCrumbBar(uri: entity?.uri),
-                    ],
-                  )
-                : Text(
-                    '${controller.selectedCount} selected',
-                    style: TextStyle(fontSize: 16),
-                  ),
-            actions: [
-              // IconButton(
-              //   onPressed: () {},
-              //   icon: Icon(Icons.cut),
-              // ),
-              // IconButton(
-              //   onPressed: () {},
-              //   icon: Icon(Icons.copy),
-              // ),
-              // IconButton(
-              //   onPressed: () {},
-              //   icon: Icon(Icons.paste),
-              // ),
-              // IconButton(
-              //   onPressed: () async {
-              //     if (controller.selectedCount > 1) {
-              //       await showTimedDialog(
-              //         context,
-              //         "Please select only one item to use rename function.",
-              //       );
-              //       return;
-              //     }
-              //     final folderNamesFromUser =
-              //         controller.selectedEntities.first.name;
-              //     final newFolderName = await showTwoTextFieldsDialog(
-              //       context,
-              //       "Rename Folder",
-              //       "Enter new folder name",
-              //       "Rename",
-              //     );
-              //     if (folderNamesFromUser.isNotEmpty) {
-              //       final oldName = folderNamesFromUser;
-              //       final newName = newFolderName;
-              //       final currentDir =
-              //           controller.currentEntity.value as Directory;
-              //       final oldFolder = Directory(
-              //         p.join(currentDir.path, oldName),
-              //       );
-              //       if (await oldFolder.exists()) {
-              //         await renameCurrentFolder(context, newName!, oldFolder);
-              //       } else {
-              //         await showTimedDialog(
-              //           context,
-              //           "The folder you want to rename does not exist.",
-              //         );
-              //       }
-              //       // refresh ui
-              //       if (controller.currentEntity.value is Directory) {
-              //         final dir = controller.currentEntity.value as Directory;
-              //         controller.currentEntity.value = Directory(dir.path);
-              //       }
-              //       // clear selection
-              //       controller.clearSelection();
-              //     } else {
-              //       await showTimedDialog(
-              //         context,
-              //         "Either the folder you want to rename does not exist or you did not fill the data required, please retry.",
-              //       );
-              //     }
-              //   },
-              //   icon: Icon(Icons.drive_file_rename_outline),
-              // ),
-              // IconButton(
-              //   onPressed: () async {
-              //     final currentDirPath = controller.currentEntity.value?.path;
-              //     bool? isUserSure;
-              //     if (controller.selectedCount > 1) {
-              //       isUserSure = await showChoiceDialog(
-              //         context,
-              //         "Are you sure you want to delete the selected folders?",
-              //       );
-              //     } else {
-              //       isUserSure = await showChoiceDialog(
-              //         context,
-              //         "Are you sure you want to delete ${controller.selectedEntities.first.name} folder?",
-              //       );
-              //     }
-              //
-              //     final foldersToBeDeleted = List<FileSystemEntity>.from(
-              //       controller.selectedEntities,
-              //     );
-              //     for (final entity in foldersToBeDeleted) {
-              //       final folderToBeDeletedFromUser = entity.name;
-              //       if (folderToBeDeletedFromUser.isNotEmpty &&
-              //           isUserSure == true) {
-              //         await deleteFolder(
-              //           context,
-              //           folderToBeDeletedFromUser,
-              //           currentDirPath,
-              //         );
-              //       }
-              //       // refresh ui
-              //       if (controller.currentEntity.value is Directory) {
-              //         final dir = controller.currentEntity.value as Directory;
-              //         controller.currentEntity.value = Directory(dir.path);
-              //       }
-              //       // clear selection
-              //       controller.clearSelection();
-              //     }
-              //   },
-              //   icon: Icon(Icons.delete_outline),
-              // ),
-            ],
-          );
+    return ValueListenableBuilder<Set<String>>(
+      valueListenable: _controller.selectedPaths,
+      builder: (context, selectedSet, _) {
+        if (selectedSet.isNotEmpty) {
+          return _buildSelectionBar(context, selectedSet);
         }
+        return _buildNormalBar(context);
       },
     );
   }
 
-  Future<void> deleteFolder(
-    BuildContext context,
-    String folderToBeDeletedName,
-    pathOfCurDir,
-  ) async {
-    final folderToBeDeletedPath = p.join(pathOfCurDir, folderToBeDeletedName);
-    final folderToBeDeleted = Directory(folderToBeDeletedPath);
-    if (await folderToBeDeleted.exists()) {
-      await folderToBeDeleted.delete(recursive: true);
-      await showTimedDialog(context, "Successfully deleted.");
-    } else {
-      await showTimedDialog(context, "Folder with this name does not exist.");
-    }
-  }
+  AppBar _buildNormalBar(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final viewType = context.layoutType;
+    final inDirectory = directory != null;
 
-  Future<void> createNewFolderInCurrentDir(
-    BuildContext context,
-    String folderName,
-    pathOfCurDir,
-  ) async {
-    final newFolderPath = p.join(pathOfCurDir, folderName);
-    final newFolder = Directory(newFolderPath);
-    if (!(await newFolder.exists())) {
-      await newFolder.create();
-      await showTimedDialog(context, "New folder created.");
-    } else {
-      await showTimedDialog(context, "Folder with this name already exists.");
-    }
-  }
-
-  Future<void> renameCurrentFolder(
-    BuildContext context,
-    String newFolderName,
-    Directory folderWeWantToRename,
-  ) async {
-    final parentDir = folderWeWantToRename.parent;
-    final newPath = p.join(parentDir.path, newFolderName);
-
-    final renamedFolder = Directory(newPath);
-    if (await renamedFolder.exists()) {
-      await showTimedDialog(context, "Folder with this name already exists.");
-    } else {
-      await folderWeWantToRename.rename(newPath);
-    }
-  }
-
-  Future<void> showTimedDialog(
-    BuildContext context,
-    content, {
-    Duration duration = const Duration(seconds: 3),
-  }) async {
-    showDialog(
-      context: context,
-      //barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        content: Text(
-          content,
-          style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-        ),
-      ),
-    );
-    await Future.delayed(duration);
-    if (Navigator.canPop(context)) {
-      Navigator.pop(context);
-    }
-  }
-
-  Future<bool?> showChoiceDialog(BuildContext context, headingTitle) {
-    return showDialog<bool>(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(
-            headingTitle,
-            style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context, false);
-              },
-              child: Text("No"),
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context, true);
-              },
-              child: Text("Yes"),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Future<String?> showTwoTextFieldsDialog(
-    BuildContext context,
-    headingTitle,
-    hintTitle2,
-    acceptButton,
-  ) {
-    //String oldFolderName = '';
-    String newFolderName = '';
-    final colorScheme = Theme.of(context).colorScheme;
-    return showDialog<String>(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(
-            headingTitle,
-            style: TextStyle(color: colorScheme.onSurface),
-          ),
-          content: SingleChildScrollView(
-            child: Column(
+    return AppBar(
+      leading: inDirectory
+          ? IconButton(
+              tooltip: 'Back',
+              onPressed: () => _controller.goBack(),
+              icon: const Icon(Icons.arrow_back),
+            )
+          : null,
+      titleSpacing: viewType == LayoutType.desktop ? 4 : null,
+      title: ValueListenableBuilder<bool>(
+        valueListenable: _controller.isSearchOpen,
+        builder: (context, searchOpen, _) {
+          if (searchOpen && inDirectory) {
+            return _SearchField();
+          }
+          if (viewType == LayoutType.desktop && inDirectory) {
+            return Row(
               children: [
-                // TextField(
-                //   style: TextStyle(color: colorScheme.onSurface),
-                //   decoration: InputDecoration(
-                //       hintText: hintTitle1,
-                //       hintStyle: TextStyle(color: colorScheme.onSurface)),
-                //   onChanged: (value) {
-                //     oldFolderName = value.trim();
-                //   },
-                // ),
-                // SizedBox(
-                //   height: 1,
-                // ),
-                TextField(
-                  style: TextStyle(color: colorScheme.onSurface),
-                  decoration: InputDecoration(
-                    hintText: hintTitle2,
-                    hintStyle: TextStyle(color: colorScheme.onSurface),
+                IconButton(
+                  tooltip: 'Forward',
+                  onPressed:
+                      _controller.canGoForward ? _controller.goForward : null,
+                  icon: const Icon(Icons.arrow_forward),
+                ),
+                IconButton(
+                  tooltip: 'Up',
+                  onPressed: _controller.navigateUp,
+                  icon: const Icon(Icons.arrow_upward),
+                ),
+                IconButton(
+                  tooltip: 'Refresh (F5)',
+                  onPressed: _controller.refreshCurrentDirectory,
+                  icon: const Icon(Icons.refresh),
+                ),
+                const SizedBox(width: 4),
+                Expanded(child: BreadCrumbBar(directory: directory)),
+              ],
+            );
+          }
+
+          final String titleText;
+          if (!inDirectory) {
+            titleText = l10n.appTitle;
+          } else {
+            final base = p.basename(directory!.path);
+            titleText = base.isNotEmpty ? base : directory!.path;
+          }
+          return Text(
+            titleText,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          );
+        },
+      ),
+      actions: [
+        if (inDirectory) ...[
+          ValueListenableBuilder<bool>(
+            valueListenable: _controller.isSearchOpen,
+            builder: (_, searchOpen, _) {
+              return IconButton(
+                tooltip: searchOpen ? 'Close search' : 'Search (Ctrl+F)',
+                onPressed: _controller.toggleSearch,
+                icon: Icon(searchOpen ? Icons.search_off : Icons.search),
+              );
+            },
+          ),
+          ValueListenableBuilder<List<String>>(
+            valueListenable: _controller.clipboardPaths,
+            builder: (context, clipPaths, _) {
+              if (clipPaths.isEmpty) return const SizedBox.shrink();
+              return IconButton(
+                tooltip: '${l10n.paste} (${clipPaths.length})',
+                onPressed: () => FileUiActions.pasteHere(context),
+                icon: Badge.count(
+                  count: clipPaths.length,
+                  child: const Icon(Icons.paste),
+                ),
+              );
+            },
+          ),
+          if (viewType != LayoutType.mobile)
+            PopupMenuButton<String>(
+              tooltip: 'New',
+              icon: const Icon(Icons.add),
+              onSelected: (value) {
+                if (value == 'folder') {
+                  FileUiActions.createFolder(context);
+                } else if (value == 'file') {
+                  FileUiActions.createFile(context);
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 'folder',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.create_new_folder_outlined, size: 20),
+                      const SizedBox(width: 12),
+                      Text(l10n.createFolder),
+                    ],
                   ),
-                  onChanged: (value) {
-                    newFolderName = value.trim();
-                  },
+                ),
+                const PopupMenuItem(
+                  value: 'file',
+                  child: Row(
+                    children: [
+                      Icon(Icons.note_add_outlined, size: 20),
+                      SizedBox(width: 12),
+                      Text('Create File'),
+                    ],
+                  ),
                 ),
               ],
             ),
+          _SortMenuButton(),
+        ] else ...[
+          IconButton(
+            tooltip: 'Refresh drives',
+            onPressed: _controller.refreshStorageVolumes,
+            icon: const Icon(Icons.refresh),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, null),
-              child: Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () async {
-                if (newFolderName.isNotEmpty) {
-                  Navigator.pop(context, newFolderName);
-                } else {
-                  await showTimedDialog(
-                    context,
-                    "Please retry and fill the folder name fields.",
-                  );
-                  Navigator.pop(context, null);
-                }
-              },
-              child: Text(acceptButton),
-            ),
-          ],
-        );
-      },
+        ],
+        ValueListenableBuilder<bool>(
+          valueListenable: _controller.showGridView,
+          builder: (_, showGrid, _) {
+            return IconButton(
+              tooltip: showGrid ? 'List view' : 'Grid view',
+              onPressed: _controller.toggleEntityViewType,
+              icon: Icon(
+                showGrid ? Icons.format_list_bulleted : Icons.grid_view,
+              ),
+            );
+          },
+        ),
+        IconButton(
+          tooltip: l10n.settings,
+          onPressed: () => showSettingsDialog(context),
+          icon: const Icon(Icons.settings_outlined),
+        ),
+      ],
+    );
+  }
+
+  AppBar _buildSelectionBar(BuildContext context, Set<String> selectedSet) {
+    final l10n = AppLocalizations.of(context)!;
+    final count = selectedSet.length;
+    final singleItem = count == 1 && _controller.selectedItems.isNotEmpty
+        ? _controller.selectedItems.first
+        : null;
+
+    return AppBar(
+      leading: IconButton(
+        tooltip: 'Clear selection (Esc)',
+        icon: const Icon(Icons.close),
+        onPressed: _controller.clearSelection,
+      ),
+      title: Text(
+        '$count selected',
+        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+      ),
+      actions: [
+        IconButton(
+          tooltip: 'Select All (Ctrl+A)',
+          icon: const Icon(Icons.select_all),
+          onPressed: _controller.selectAll,
+        ),
+        IconButton(
+          tooltip: '${l10n.cut} (Ctrl+X)',
+          icon: const Icon(Icons.cut),
+          onPressed: () {
+            _controller.cutSelected();
+            FileUiActions.showMessage(context, 'Cut $count item(s) to clipboard');
+          },
+        ),
+        IconButton(
+          tooltip: '${l10n.copy} (Ctrl+C)',
+          icon: const Icon(Icons.copy),
+          onPressed: () {
+            _controller.copySelected();
+            FileUiActions.showMessage(
+              context,
+              'Copied $count item(s) to clipboard',
+            );
+          },
+        ),
+        if (singleItem != null)
+          IconButton(
+            tooltip: '${l10n.rename} (F2)',
+            icon: const Icon(Icons.drive_file_rename_outline),
+            onPressed: () => FileUiActions.renameItem(context, singleItem),
+          ),
+        if (singleItem != null)
+          IconButton(
+            tooltip: l10n.info,
+            icon: const Icon(Icons.info_outline),
+            onPressed: () => showPropertiesDialog(context, singleItem),
+          ),
+        IconButton(
+          tooltip: '${l10n.delete} (Del)',
+          icon: Icon(
+            Icons.delete_outline,
+            color: Theme.of(context).colorScheme.error,
+          ),
+          onPressed: () =>
+              FileUiActions.deletePaths(context, selectedSet.toList()),
+        ),
+      ],
     );
   }
 
   @override
-  Size get preferredSize => AppBar().preferredSize;
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 }
 
-final List<PopupMenuModel> listPopupMenu = [
-  PopupMenuModel(
-    label: "Rename",
-    icon: Icons.drive_file_rename_outline,
-    onTap: () {},
-  ),
-  PopupMenuModel(label: "Info", icon: Icons.info_outline, onTap: () {}),
-  PopupMenuModel(label: "Delete", icon: Icons.delete_outline, onTap: () {}),
-  PopupMenuModel(label: "Cut", icon: Icons.cut, onTap: () {}),
-  PopupMenuModel(label: "Copy", icon: Icons.copy, onTap: () {}),
-  PopupMenuModel(label: "Paste", icon: Icons.paste, onTap: () {}),
-  PopupMenuModel(
-    label: "Settings",
-    icon: Icons.settings_outlined,
-    onTap: () {},
-  ),
-];
+class _SearchField extends StatefulWidget {
+  @override
+  State<_SearchField> createState() => _SearchFieldState();
+}
+
+class _SearchFieldState extends State<_SearchField> {
+  final TextEditingController _textController = TextEditingController();
+  final AppController _controller = AppController();
+
+  @override
+  void initState() {
+    super.initState();
+    _textController.text = _controller.searchQuery.value;
+  }
+
+  @override
+  void dispose() {
+    _textController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: TextField(
+            controller: _textController,
+            autofocus: true,
+            decoration: InputDecoration(
+              hintText: 'Search files & folders...',
+              border: InputBorder.none,
+              isDense: true,
+              suffixIcon: _textController.text.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear, size: 18),
+                      onPressed: () {
+                        _textController.clear();
+                        _controller.setSearchQuery('');
+                        setState(() {});
+                      },
+                    )
+                  : null,
+            ),
+            onChanged: (val) {
+              _controller.setSearchQuery(val);
+              setState(() {});
+            },
+          ),
+        ),
+        ValueListenableBuilder<bool>(
+          valueListenable: _controller.recursiveSearch,
+          builder: (_, isRecursive, _) {
+            return FilterChip(
+              label: const Text('Subfolders', style: TextStyle(fontSize: 11)),
+              selected: isRecursive,
+              visualDensity: VisualDensity.compact,
+              onSelected: (_) => _controller.toggleRecursiveSearch(),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _SortMenuButton extends StatelessWidget {
+  final AppController _controller = AppController();
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<SortField>(
+      valueListenable: _controller.sortField,
+      builder: (context, activeField, _) {
+        return ValueListenableBuilder<bool>(
+          valueListenable: _controller.sortAscending,
+          builder: (context, ascending, _) {
+            return PopupMenuButton<SortField>(
+              tooltip: 'Sort by',
+              icon: const Icon(Icons.sort),
+              onSelected: (field) => _controller.setSort(field),
+              itemBuilder: (_) => [
+                _buildSortItem(SortField.name, 'Name', activeField, ascending),
+                _buildSortItem(
+                  SortField.modified,
+                  'Date modified',
+                  activeField,
+                  ascending,
+                ),
+                _buildSortItem(SortField.size, 'Size', activeField, ascending),
+                _buildSortItem(SortField.type, 'Type', activeField, ascending),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  PopupMenuItem<SortField> _buildSortItem(
+    SortField field,
+    String label,
+    SortField activeField,
+    bool ascending,
+  ) {
+    final isSelected = field == activeField;
+    return PopupMenuItem<SortField>(
+      value: field,
+      child: Row(
+        children: [
+          Icon(
+            isSelected
+                ? (ascending ? Icons.arrow_upward : Icons.arrow_downward)
+                : Icons.check,
+            size: 18,
+            color: isSelected ? null : Colors.transparent,
+          ),
+          const SizedBox(width: 10),
+          Text(
+            label,
+            style: TextStyle(
+              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

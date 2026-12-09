@@ -10,6 +10,7 @@ final ColorScheme _darkColorScheme = ColorScheme.fromSeed(
 
 final ThemeData darkTheme = ThemeData(
   colorScheme: _darkColorScheme,
+  scaffoldBackgroundColor: _darkColorScheme.surfaceContainer,
   textTheme: GoogleFonts.poppinsTextTheme(ThemeData.dark().textTheme),
   appBarTheme: AppBarTheme(
     elevation: 0,

@@ -1,158 +1,350 @@
 import 'dart:io';
-import 'package:path/path.dart' as p;
-import 'package:filemanager/helper/directory_helper.dart';
-import 'package:open_file/open_file.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:filemanager/preferences/preferences.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:open_file/open_file.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import '../data/enums.dart';
+import '../model/file_item_model.dart';
+import '../model/storage_volume_model.dart';
+import '../preferences/preferences.dart';
+import '../services/file_operations_service.dart';
+import 'directory_helper.dart';
 
 class AppController {
   AppController._();
   static final AppController _instance = AppController._();
   factory AppController() => _instance;
 
-  final Set<String> _rootPaths = {};
-  final Set<String> _selectedPaths = {};
-  // Exposed getter for UI feedback
-  int get selectedCount => _selectedPaths.length;
-  bool get isSelectionMode => _selectedPaths.isNotEmpty;
+  bool _initialized = false;
+  late Directory cacheDir;
 
-  late final Directory cacheDir;
-  final List<Directory> rootDirs = [];
-
-  final ValueNotifier<bool> updateUi = ValueNotifier(true);
-  final ValueNotifier<bool> showGridView = ValueNotifier(
-    Preferences.getViewType(),
+  // Storage roots / drives
+  final ValueNotifier<List<StorageVolumeModel>> storageVolumes = ValueNotifier(
+    [],
   );
+  List<Directory> get rootDirs =>
+      storageVolumes.value.map((v) => v.directory).toList();
 
-  final ValueNotifier<FileSystemEntity?> currentEntity = ValueNotifier(null);
-  final ValueNotifier<Locale> locale = ValueNotifier(
-    WidgetsBinding.instance.platformDispatcher.locale,
-  );
+  // Navigation state
+  final ValueNotifier<Directory?> currentDirectory = ValueNotifier(null);
+  final List<Directory?> _backStack = [];
+  final List<Directory?> _forwardStack = [];
 
-  // a list that contains all the directories that we went through for the current directory -MG
-  List<String> pathList = [];
+  bool get canGoBack => _backStack.isNotEmpty || currentDirectory.value != null;
+  bool get canGoForward => _forwardStack.isNotEmpty;
 
-  /// Fetch root directories of current platform
+  // Directory contents & refresh trigger
+  final ValueNotifier<int> directoryRevision = ValueNotifier(0);
+  List<FileItemModel> currentItems = [];
+
+  // Selection state
+  final ValueNotifier<Set<String>> selectedPaths = ValueNotifier({});
+  int get selectedCount => selectedPaths.value.length;
+  bool get isSelectionMode => selectedPaths.value.isNotEmpty;
+
+  // Clipboard state
+  final ValueNotifier<List<String>> clipboardPaths = ValueNotifier([]);
+  ClipboardMode clipboardMode = ClipboardMode.copy;
+  bool get hasClipboard => clipboardPaths.value.isNotEmpty;
+
+  // View, sort, search, hidden, theme, language
+  final ValueNotifier<bool> showGridView = ValueNotifier(true);
+  final ValueNotifier<SortField> sortField = ValueNotifier(SortField.name);
+  final ValueNotifier<bool> sortAscending = ValueNotifier(true);
+  final ValueNotifier<bool> showHidden = ValueNotifier(false);
+  final ValueNotifier<bool> isSearchOpen = ValueNotifier(false);
+  final ValueNotifier<String> searchQuery = ValueNotifier('');
+  final ValueNotifier<bool> recursiveSearch = ValueNotifier(false);
+  final ValueNotifier<ThemeMode> themeMode = ValueNotifier(ThemeMode.system);
+  final ValueNotifier<Locale?> locale = ValueNotifier(null);
+
   Future<void> init() async {
-    if (rootDirs.isEmpty) {
-      final dirs = await DirectoryHelper().getRootDirectories();
-      rootDirs.addAll(dirs);
-      cacheDir = await getApplicationCacheDirectory();
+    if (_initialized) return;
+    _initialized = true;
 
-      // Initialize language
-      final String? savedLanguage = Preferences.getLanguage();
-      if (savedLanguage != null) {
-        locale.value = Locale(savedLanguage);
-      }
+    showGridView.value = Preferences.getViewType();
+    sortField.value = Preferences.getSortField();
+    sortAscending.value = Preferences.getSortAscending();
+    showHidden.value = Preferences.getShowHidden();
+    themeMode.value = Preferences.getThemeMode();
+
+    final String? savedLanguage = Preferences.getLanguage();
+    if (savedLanguage != null) {
+      locale.value = Locale(savedLanguage);
     }
+
+    cacheDir = await getApplicationCacheDirectory();
+    await refreshStorageVolumes();
   }
 
-  void openDirectory(FileSystemEntity entity) async {
-    currentEntity.value = entity;
-    // adding the directory path to the list
-    if (entity is Directory) {
-      pathList.add(entity.path);
-    }
+  Future<void> refreshStorageVolumes() async {
+    storageVolumes.value = await DirectoryHelper().getStorageVolumes();
   }
 
-  Future<void> navigateBack() async {
+  void openDirectory(Directory dir, {bool recordHistory = true}) {
+    final normalizedTarget = p.normalize(dir.path);
+    final current = currentDirectory.value;
+    if (current != null && p.equals(current.path, normalizedTarget)) {
+      refreshCurrentDirectory();
+      return;
+    }
+
+    if (recordHistory) {
+      _backStack.add(current);
+      _forwardStack.clear();
+    }
+
     clearSelection();
-    if (currentEntity.value != null) {
-      /// if root directory contains parent directory then make currentDirectory null to show homepage
-      final bool showRootDir = rootDirs
-          .map((e) => e.path)
-          .contains(currentEntity.value!.path);
-      final bool isParentExists = await currentEntity.value!.parent.exists();
-      if (isParentExists && !showRootDir) {
-        openDirectory(currentEntity.value!.parent);
-      } else {
-        currentEntity.value = null;
-      }
+    if (isSearchOpen.value) {
+      searchQuery.value = '';
+      isSearchOpen.value = false;
+      recursiveSearch.value = false;
+    }
+    currentDirectory.value = Directory(normalizedTarget);
+  }
+
+  void goHome({bool recordHistory = true}) {
+    if (currentDirectory.value == null) return;
+    if (recordHistory) {
+      _backStack.add(currentDirectory.value);
+      _forwardStack.clear();
+    }
+    clearSelection();
+    searchQuery.value = '';
+    isSearchOpen.value = false;
+    recursiveSearch.value = false;
+    currentDirectory.value = null;
+  }
+
+  Future<void> goBack() async {
+    clearSelection();
+    if (_backStack.isNotEmpty) {
+      _forwardStack.add(currentDirectory.value);
+      final previous = _backStack.removeLast();
+      currentDirectory.value = previous;
+      return;
+    }
+    await navigateUp();
+  }
+
+  void goForward() {
+    if (_forwardStack.isEmpty) return;
+    clearSelection();
+    _backStack.add(currentDirectory.value);
+    final next = _forwardStack.removeLast();
+    currentDirectory.value = next;
+  }
+
+  Future<void> navigateUp() async {
+    clearSelection();
+    final current = currentDirectory.value;
+    if (current == null) return;
+
+    final isRootVolume = storageVolumes.value.any(
+      (v) => p.equals(v.directory.path, current.path),
+    );
+    if (isRootVolume) {
+      goHome();
+      return;
+    }
+
+    final parent = current.parent;
+    if (p.equals(parent.path, current.path) || !(await parent.exists())) {
+      goHome();
+    } else {
+      openDirectory(parent);
     }
   }
 
+  void refreshCurrentDirectory() {
+    if (currentDirectory.value == null) {
+      refreshStorageVolumes();
+    } else {
+      directoryRevision.value++;
+    }
+  }
+
+  // Selection actions
+  bool isSelected(String path) => selectedPaths.value.contains(path);
+
+  void toggleSelection(String path) {
+    final next = Set<String>.from(selectedPaths.value);
+    if (!next.remove(path)) {
+      next.add(path);
+    }
+    selectedPaths.value = next;
+  }
+
+  void selectOnly(String path) {
+    selectedPaths.value = {path};
+  }
+
+  void selectAll() {
+    selectedPaths.value = currentItems.map((e) => e.path).toSet();
+  }
+
+  void clearSelection() {
+    if (selectedPaths.value.isNotEmpty) {
+      selectedPaths.value = {};
+    }
+  }
+
+  List<FileItemModel> get selectedItems {
+    final selected = selectedPaths.value;
+    return currentItems.where((e) => selected.contains(e.path)).toList();
+  }
+
+  Future<void> onTapItem(FileItemModel item) async {
+    if (isSelectionMode) {
+      toggleSelection(item.path);
+    } else if (item.isDirectory) {
+      openDirectory(Directory(item.path));
+    } else {
+      await OpenFile.open(item.path);
+    }
+  }
+
+  void onLongPressItem(FileItemModel item) {
+    toggleSelection(item.path);
+  }
+
+  // Clipboard actions
+  void copyPaths(List<String> paths) {
+    if (paths.isEmpty) return;
+    clipboardMode = ClipboardMode.copy;
+    clipboardPaths.value = List<String>.unmodifiable(paths);
+    clearSelection();
+  }
+
+  void cutPaths(List<String> paths) {
+    if (paths.isEmpty) return;
+    clipboardMode = ClipboardMode.cut;
+    clipboardPaths.value = List<String>.unmodifiable(paths);
+    clearSelection();
+  }
+
+  void copySelected() => copyPaths(selectedPaths.value.toList());
+  void cutSelected() => cutPaths(selectedPaths.value.toList());
+
+  void clearClipboard() {
+    clipboardPaths.value = [];
+  }
+
+  Future<bool> hasPasteConflict() async {
+    final dir = currentDirectory.value;
+    if (dir == null || clipboardPaths.value.isEmpty) return false;
+    return await FileOperationsService.hasAnyConflict(clipboardPaths.value, dir);
+  }
+
+  Future<TransferResult> pasteToCurrentDirectory({
+    ConflictResolution conflictResolution = ConflictResolution.keepBoth,
+  }) async {
+    final dir = currentDirectory.value;
+    if (dir == null || clipboardPaths.value.isEmpty) {
+      return const TransferResult(successCount: 0, skippedCount: 0, errors: []);
+    }
+
+    final isCut = clipboardMode == ClipboardMode.cut;
+    final result = await FileOperationsService.transferEntities(
+      sourcePaths: clipboardPaths.value,
+      destinationDir: dir,
+      isCut: isCut,
+      conflictResolution: conflictResolution,
+    );
+
+    if (isCut && result.successCount > 0) {
+      clearClipboard();
+    }
+    refreshCurrentDirectory();
+    return result;
+  }
+
+  // CRUD actions
+  Future<void> createFolder(String folderName) async {
+    final current = currentDirectory.value;
+    if (current == null) return;
+    await FileOperationsService.createFolder(current, folderName);
+    refreshCurrentDirectory();
+  }
+
+  Future<void> createFile(String fileName) async {
+    final current = currentDirectory.value;
+    if (current == null) return;
+    await FileOperationsService.createFile(current, fileName);
+    refreshCurrentDirectory();
+  }
+
+  Future<void> renameItem(FileItemModel item, String newName) async {
+    final renamed = await FileOperationsService.rename(item.entity, newName);
+    if (selectedPaths.value.contains(item.path)) {
+      final next = Set<String>.from(selectedPaths.value);
+      next.remove(item.path);
+      next.add(renamed.path);
+      selectedPaths.value = next;
+    }
+    refreshCurrentDirectory();
+  }
+
+  Future<TransferResult> deletePaths(List<String> paths) async {
+    final result = await FileOperationsService.deleteEntities(paths);
+    final next = Set<String>.from(selectedPaths.value)..removeAll(paths);
+    selectedPaths.value = next;
+    refreshCurrentDirectory();
+    return result;
+  }
+
+  // View / Sort / Search / Settings
   void toggleEntityViewType() {
     showGridView.value = !showGridView.value;
     Preferences.setViewType(showGridView.value);
   }
 
-  bool isSelected(String path) {
-    return _selectedPaths.contains(path);
-  }
-
-  void toggleEntitySelectType(String path) {
-    _selectedPaths.contains(path)
-        ? _selectedPaths.remove(path)
-        : _selectedPaths.add(path);
-    updateUi.value = !updateUi.value;
-  }
-
-  void onTapEntity(FileSystemEntity entity) {
-    if (_selectedPaths.isNotEmpty) {
-      toggleEntitySelectType(entity.path);
+  void setSort(SortField field, {bool? ascending}) {
+    if (ascending != null) {
+      sortAscending.value = ascending;
+    } else if (sortField.value == field) {
+      sortAscending.value = !sortAscending.value;
     } else {
-      if (entity is Directory) {
-        openDirectory(entity);
-      } else {
-        OpenFile.open(entity.path);
-      }
+      sortField.value = field;
+      sortAscending.value = true;
+    }
+    Preferences.setSortField(sortField.value);
+    Preferences.setSortAscending(sortAscending.value);
+  }
+
+  void toggleShowHidden() {
+    showHidden.value = !showHidden.value;
+    Preferences.setShowHidden(showHidden.value);
+  }
+
+  void toggleSearch() {
+    isSearchOpen.value = !isSearchOpen.value;
+    if (!isSearchOpen.value) {
+      searchQuery.value = '';
+      recursiveSearch.value = false;
     }
   }
 
-  void onLongPressEntity(String path) {
-    toggleEntitySelectType(path);
+  void setSearchQuery(String query) {
+    searchQuery.value = query;
   }
 
-  void clearSelection() {
-    if (_selectedPaths.isNotEmpty) {
-      _selectedPaths.clear();
-      updateUi.value = !updateUi.value;
-    }
+  void toggleRecursiveSearch() {
+    recursiveSearch.value = !recursiveSearch.value;
   }
 
-  Future<void> createFolder(String folderName) async {
-    final current = currentEntity.value;
-    if (current is! Directory) return;
-
-    final newPath = p.join(current.path, folderName);
-    final newFolder = Directory(newPath);
-
-    if (!await newFolder.exists()) {
-      await newFolder.create();
-      updateUi.value = !updateUi.value;
-    } else {
-      // Throwing an exception is fine for error feedback
-      throw Exception("Folder already exists");
-    }
+  Future<void> setThemeMode(ThemeMode mode) async {
+    themeMode.value = mode;
+    await Preferences.setThemeMode(mode);
   }
 
-  Future<void> renameEntity(FileSystemEntity entity, String newName) async {
-    final newPath = p.join(entity.parent.path, newName);
-    if (await FileSystemEntity.type(newPath) == FileSystemEntityType.notFound) {
-      await entity.rename(newPath);
-
-      // Remove old path and add new path to selection set if it was selected
-      if (_selectedPaths.remove(entity.path)) _selectedPaths.add(newPath);
-      updateUi.value = !updateUi.value;
-    } else {
-      throw Exception("File or folder already exists");
-    }
-  }
-
-  Future<void> deleteEntity(FileSystemEntity entity) async {
-    if (await entity.exists()) {
-      await entity.delete(recursive: true);
-      // Ensure the path is removed from the selection set
-      _selectedPaths.remove(entity.path);
-      updateUi.value = !updateUi.value;
-    }
-  }
-
-  Future<void> changeLanguage(Locale newLocale) async {
+  Future<void> changeLanguage(Locale? newLocale) async {
     locale.value = newLocale;
-    await Preferences.setLanguage(newLocale.languageCode);
+    if (newLocale == null) {
+      await Preferences.clearLanguage();
+    } else {
+      await Preferences.setLanguage(newLocale.languageCode);
+    }
   }
 }
